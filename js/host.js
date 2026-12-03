@@ -10,6 +10,7 @@ import { buildReport } from "./reports.mjs";
 import { rankHtml, podium, updateClock } from "./game-effects.js";
 import { initGameAudio } from "./game-audio.js";
 import { mergeByName } from "./game-math.mjs";
+import { answerProgress } from "./answer-progress.mjs";
 
 const $ = id => document.getElementById(id);
 const show = name => { ["solo-preparing", "lobby", "question", "reveal", "end"].forEach(s => $(s).hidden = s !== name); gameAudio.setStage(name); };
@@ -87,10 +88,10 @@ async function createRoom() {
     $("player-list").innerHTML = $("manage-list").innerHTML = list.map(p => `<li>${esc(p.name)}<button type="button" class="player-remove" data-remove="${esc(p.ids.join(","))}" aria-label="${esc(p.name)} 참가 목록에서 빼기">×</button></li>`).join("");
     $("manage-count").textContent = list.length;
     $("start-btn").disabled = mode !== "self" && list.length === 0;
-    if (mode !== "self" && game.state === "question") {
-      const answered = list.filter(p => p.ids.some(id => game.answers?.[qIndex]?.[id])).length;
-      $("answer-count").textContent = `${answered} / ${list.length}명 응답`;
-      if (list.length && answered >= list.length) reveal().catch(report);
+    if (mode !== "self" && game.state === "question" && game.q === qIndex) {
+      const progress = answerProgress(list, game, qIndex);
+      $("answer-count").textContent = `${progress.submitted} / ${progress.waiting}명 응답${progress.skipped ? ` · 연속 미응답 ${progress.skipped}명 기다림 제외` : ""}`;
+      if (progress.complete) reveal().catch(report);
     }
   });
   if(existing?.owner === owner && existing.state !== "end" && mode !== "self") {
@@ -120,7 +121,7 @@ async function goQuestion(i, resume = false) {
   $("host-options").innerHTML = item.options.map((option, j) => `<div class="answer-tile color-${j}"><span>${["◆", "●", "▲", "■"][j]}</span>${esc(option)}</div>`).join("");
   $("answer-count").textContent = `0 / ${players().length}명 응답`;
   show("question");
-  if(!resume) await update(at(`sessions/${pin}`), { [`questionStarts/${i}`]: serverTimestamp(), state: "question", q: i, current: { q: item.q, options: item.options, time: item.time, type: item.type, image: item.image || "" }, qStart: serverTimestamp(), reveal: null });
+  if(!resume) await update(at(`sessions/${pin}`), { [`questionStarts/${i}`]: serverTimestamp(), [`questionPlayers/${i}`]: Object.fromEntries(Object.keys(game.players || {}).map(id => [id, true])), state: "question", q: i, current: { q: item.q, options: item.options, time: item.time, type: item.type, image: item.image || "" }, qStart: serverTimestamp(), reveal: null });
   const started = (await get(at(`sessions/${pin}/qStart`))).val();
   const tick = () => {
     const left = started + item.time * 1000 - now();
