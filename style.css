@@ -288,3 +288,22 @@ a { color:inherit; text-decoration:none; }
 .music-settings-panel input { width:100%;accent-color:#b995ff;cursor:pointer; }
 .music-settings-panel small { font-size:11px;color:#ddd1ff;line-height:1.4; }
 @media(max-width:560px) { .game-top .top-right { gap:6px;flex-wrap:wrap;justify-content:flex-end; } .game-audio-controls { gap:5px; }.sound-toggle,.music-toggle,.music-settings summary { width:34px;height:34px;font-size:16px; }.music-settings-panel { right:-6px; } }
+
+/* 정답 공개: 보기 색과 관계없이 정답을 테두리와 글자로 구분합니다. */
+#answer-stats .answer-tile { border:5px solid transparent; }
+#answer-stats .answer-tile.correct {
+  border-color:#ffe15a;
+  outline:3px solid #211332;
+  box-shadow:0 0 0 6px #fff,0 8px 22px #130a3d66;
+}
+#answer-stats .correct-answer-label {
+  display:block;
+  width:fit-content;
+  margin-bottom:6px;
+  padding:3px 9px;
+  border-radius:7px;
+  background:#ffe15a;
+  color:#211332;
+  font-size:.8em;
+  font-weight:900;
+}

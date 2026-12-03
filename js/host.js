@@ -142,7 +142,7 @@ async function reveal() {
   const item=quiz.questions[qIndex],counts=result.counts;
   const scored=mergeByName(Object.entries(result.players).map(([id,p])=>({id,...p})));
   $("r-answer").textContent = item.options[item.answer];
-  $("answer-stats").innerHTML = item.options.map((option, i) => `<div class="answer-tile color-${i} ${i === item.answer ? "correct" : ""}"><span>${esc(option)}</span><b>${counts[i]}명</b></div>`).join("");
+  $("answer-stats").innerHTML = item.options.map((option, i) => `<div class="answer-tile color-${i} ${i === item.answer ? "correct" : ""}"><span>${i === item.answer ? '<strong class="correct-answer-label">✓ 정답</strong>' : ""}${esc(option)}</span><b>${counts[i]}명</b></div>`).join("");
   $("r-exp").textContent = item.exp || "";
   $("top5").innerHTML = rankHtml(scored.sort((a, b) => b.score - a.score).slice(0, 5));
   $("next-btn").textContent = qIndex + 1 < quiz.questions.length ? "다음 문제 →" : "최종 결과 보기 🏆";
