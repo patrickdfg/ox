@@ -1,4 +1,4 @@
-// 원고 파일(HWP, HWPX, PPTX, DOCX, PDF, TXT)에서 글자만 뽑아 낸다. 모두 브라우저 안에서 처리한다.
+// 원고 파일(HWP, HWPX, PPTX, DOCX, PDF, TXT)에서 글자만 뽑아 낸다. PPTX는 스마트아트·차트 글자도 읽는다. 모두 브라우저 안에서 처리한다.
 const LIBS = {
   jszip: "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   pdf: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
@@ -49,8 +49,41 @@ async function readPptx(file) {
   const slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort(byNumber);
   if (!slides.length) throw new Error("PPT 슬라이드를 찾지 못했어요.");
   const parts = [];
-  for (const name of slides) parts.push(xmlParagraphs(await zip.file(name).async("string"), "a:p", "a:t"));
+  for (const name of slides) {
+    const texts = [xmlParagraphs(await zip.file(name).async("string"), "a:p", "a:t")];
+    for (const part of await linkedParts(zip, name)) texts.push(part.kind === "chart" ? chartText(part.xml) : nonEmpty(xmlParagraphs(part.xml, "a:p", "a:t")));
+    parts.push(texts.filter(Boolean).join("\n"));
+  }
   return parts.join("\n\n");
+}
+
+const nonEmpty = text => text.split("\n").filter(line => line.trim()).join("\n");
+
+// 슬라이드에 연결된 스마트아트(diagramData)와 차트 파일을 찾는다. 이 글자는 슬라이드 파일 밖에 따로 저장된다.
+async function linkedParts(zip, slideName) {
+  const rels = zip.file(slideName.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels"));
+  if (!rels) return [];
+  const parts = [];
+  for (const [tag] of (await rels.async("string")).matchAll(/<Relationship\b[^>]*>/g)) {
+    const type = tag.match(/Type="([^"]+)"/)?.[1] || "", target = tag.match(/Target="([^"]+)"/)?.[1];
+    if (!target || !/\/(diagramData|chart)$/.test(type)) continue;
+    const part = zip.file(decodeURIComponent(new URL(target, "https://pptx/ppt/slides/").pathname.slice(1)));
+    if (part) parts.push({ kind: type.endsWith("/chart") ? "chart" : "diagram", xml: await part.async("string") });
+  }
+  return parts;
+}
+
+// 차트 제목과 계열별 "항목 값"을 글로 옮긴다.
+function chartText(xml) {
+  const values = node => (node?.match(/<c:v>[\s\S]*?<\/c:v>/g) || []).map(v => decodeEntities(v.slice(5, -6)));
+  const lines = [nonEmpty(xmlParagraphs(xml, "a:p", "a:t"))];
+  for (const series of xml.match(/<c:ser>[\s\S]*?<\/c:ser>/g) || []) {
+    const name = values(series.match(/<c:tx>[\s\S]*?<\/c:tx>/)?.[0])[0];
+    const cats = values(series.match(/<c:cat>[\s\S]*?<\/c:cat>/)?.[0]);
+    const nums = values(series.match(/<c:val>[\s\S]*?<\/c:val>/)?.[0]);
+    lines.push((name ? `${name}: ` : "") + nums.map((v, i) => (cats[i] ? `${cats[i]} ` : "") + v).join(", "));
+  }
+  return lines.filter(Boolean).join("\n");
 }
 
 async function readDocx(file) {
