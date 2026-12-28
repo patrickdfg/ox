@@ -164,10 +164,10 @@ async function readPdf(file) {
 }
 
 export const MANUSCRIPT_ACCEPT = ".hwp,.hwpx,.ppt,.pptx,.pdf,.docx,.txt,.md";
-const MAX_FILE_BYTES = 30 * 1024 * 1024;
+const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 export async function readManuscript(file) {
-  if (file.size > MAX_FILE_BYTES) throw new Error("파일이 너무 커요. 30MB 이하로 올려 주세요.");
+  if (file.size > MAX_FILE_BYTES) throw new Error("파일이 너무 커요. 100MB 이하로 올려 주세요.");
   const ext = (file.name.match(/\.([^.]+)$/)?.[1] || "").toLowerCase();
   let text;
   if (ext === "pptx") text = await readPptx(file);
